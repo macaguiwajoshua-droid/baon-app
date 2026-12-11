@@ -1,62 +1,57 @@
-/** app.js — BAON single-page app: routing, views, events. MIT */
-const view = document.getElementById('view');
-const toastEl = document.getElementById('toast');
+// ===== Step 3 · FR-03 · js/app.js =====
+// 3.4-3.6: ADD these above the "views" section of js/app.js
+// 3.7:     REPLACE your renderHome placeholder with the one at the bottom
 
-/* ---------- helpers ---------- */
-const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (ch) => ESC[ch]);
-
-function toast(msg, action) {
-  toastEl.innerHTML = `<span>${esc(msg)}</span>`;
-  if (action) {
-    const b = document.createElement('button');
-    b.textContent = action.label;
-    b.onclick = action.run;
-    toastEl.append(b);
-  }
-  toastEl.hidden = false;
-  clearTimeout(toast.timer);
-  const hide = () => { toastEl.hidden = true; };
-  if (!action) toast.timer = setTimeout(hide, 2500);
-}
-
-/* ---------- views (placeholders for now) ---------- */
-function renderHome() {
-  view.innerHTML = `<section class="card"><h2>Home</h2>
-    <p class="muted">Your remaining baon will show here.</p></section>`;
-}
-
-function renderAdd() {
-  view.innerHTML = `<section class="card"><h2>Add expense</h2>
-    <p class="muted">The expense form will go here.</p></section>`;
-}
-
-function renderHistory() {
-  view.innerHTML = `<section class="card"><h2>History</h2>
-    <p class="muted">Your expenses will be listed here.</p></section>`;
-}
-
-function renderSettings() {
-  view.innerHTML = `<section class="card"><h2>My baon</h2>
-    <p class="muted">The budget form will go here.</p></section>`;
-}
-
-/* ---------- router ---------- */
-const routes = {
-  home: renderHome, add: renderAdd,
-  history: renderHistory, settings: renderSettings,
+/* ---------- Home pieces (FR-03) ---------- */
+const STATUS_MSG = {
+  ok: 'Chill ka lang, on track! ✅',
+  warning: 'Hinay-hinay, 80% used ⚠️',
+  over: 'Over budget na 😬',
 };
 
-async function router() {
-  const name = location.hash.replace('#/', '') || 'home';
-  const render = routes[name] ?? renderHome;
-  document.querySelectorAll('.tabbar a').forEach((a) =>
-    a.classList.toggle('active', a.dataset.route === name));
-  await render();
-  window.scrollTo(0, 0);
-  view.focus({ preventScroll: true });
+function heroCard(s) {
+  return `
+    <section class="card hero status-${s.status}">
+      <p class="muted">Remaining ${state.budget.period} baon</p>
+      <p class="big">${calc.peso(s.remaining)}</p>
+      <div class="bar" role="progressbar" aria-valuemin="0"
+           aria-valuemax="100" aria-valuenow="${s.percentUsed}">
+        <i style="width:${s.percentUsed}%"></i></div>
+      <p class="muted">${STATUS_MSG[s.status]}</p>
+    </section>`;
 }
 
-/* ---------- start ---------- */
-window.addEventListener('hashchange', router);
-router();
+function statsRow(s) {
+  const stat = (label, value) => `
+    <div class="card stat"><span class="muted">${label}</span>
+      <b>${value}</b></div>`;
+  return `<section class="stats">
+    ${stat('Safe to spend / day', calc.peso(s.safePerDay))}
+    ${stat('Days left', s.daysLeft)}
+    ${stat('Spent', calc.peso(s.spent))}
+  </section>`;
+}
+
+const pct = (part, whole) =>
+  Math.round((part / Math.max(whole, 1)) * 100);
+
+function categoryCard(s) {
+  const row = (c) => `
+    <li><div class="item">
+      <span class="emoji" aria-hidden="true">${c.emoji}</span>
+      <span class="grow">${c.label}</span>
+      <span class="amt">${calc.peso(c.total)}</span></div>
+      <div class="catbar">
+        <i style="width:${pct(c.total, s.spent)}%"></i></div></li>`;
+  const body = s.byCategory.length
+    ? `<ul class="list">${s.byCategory.map(row).join('')}</ul>`
+    : '<p class="muted">No expenses yet. Tap + to log one.</p>';
+  return `<section class="card">
+    <h2>Where did my baon go?</h2>${body}</section>`;
+}
+
+/* ---------- views ---------- */
+function renderHome() {
+  const s = calc.summarize(state.budget, state.expenses);
+  view.innerHTML = heroCard(s) + statsRow(s) + categoryCard(s);
+}
